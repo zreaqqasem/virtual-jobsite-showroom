@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Virtual Jobsite Showroom | Concept demo for LS Custom</title>
+<title>Virtual Jobsite Showroom | Concept demo</title>
 <style>
   :root {
     --ink: #10151c; --ink-2: #55606f; --line: #e4e7ec; --paper: #ffffff;
@@ -147,7 +147,7 @@
 </aside>
 
 <div class="foot">
-  <div class="note">Concept demo by Qasem Zreaq, built for LS Custom. Sample products.</div>
+  <div class="note">Concept demo by Qasem Zreaq. Sample products.</div>
   <button class="btn primary" id="quoteBtn">Quote list (0)</button>
 </div>
 
@@ -435,7 +435,7 @@ function openQuote() {
     e.preventDefault();
     s.textContent = '';
     s.append(el('h2', null, 'Thanks'));
-    s.append(el('div', 'ok', 'This is a concept demo, so nothing was sent. In the live version this request, your product list and your logo go straight to your LS Custom representative.'));
+    s.append(el('div', 'ok', 'This is a concept demo, so nothing was sent. In the live version this request, your product list and your logo go straight to your sales representative.'));
     const r = el('div', 'row'); const b = el('button', 'btn', 'Back to the jobsite');
     b.onclick = () => $('modal').classList.remove('open'); r.append(b); s.append(r);
   };
