@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Virtual Jobsite Showroom | Concept demo for LS Custom</title>
+<style>
+  :root {
+    --ink: #14181f; --ink-2: #4a5362; --line: #e3e6eb; --paper: #ffffff;
+    --accent: #ff6a13; --accent-ink: #ffffff; --soft: #f4f5f7;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe0ee;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); }
+  canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+
+  .topbar { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 10px; align-items: center;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px; pointer-events: none; z-index: 5; flex-wrap: wrap; }
+  .topbar > * { pointer-events: auto; }
+  .brand { background: rgba(20,24,31,.86); color: #fff; padding: 8px 12px; border-radius: 10px; line-height: 1.2; }
+  .brand b { display: block; font-size: 15px; }
+  .brand span { font-size: 11px; opacity: .75; }
+  .logo-tool { margin-left: auto; display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,.94);
+    padding: 6px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .logo-tool input[type=text] { border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; width: 150px; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 7px 10px; color: var(--ink); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .btn:focus-visible, input:focus-visible, .chip:focus-visible { outline: 3px solid #1a73e8; outline-offset: 1px; }
+
+  .chips { position: fixed; left: 0; right: 0; bottom: calc(46px + env(safe-area-inset-bottom)); display: flex; gap: 8px;
+    padding: 0 12px; overflow-x: auto; z-index: 4; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { white-space: nowrap; border: 0; border-radius: 999px; padding: 9px 14px; background: rgba(255,255,255,.95);
+    box-shadow: 0 2px 8px rgba(0,0,0,.15); font-weight: 600; font-size: 14px; color: var(--ink); }
+  .chip.on { background: var(--ink); color: #fff; }
+
+  .foot { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: rgba(20,24,31,.9); color: #fff;
+    font-size: 12px; z-index: 6; }
+  .foot .note { opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .foot .btn { padding: 5px 10px; font-size: 13px; }
+
+  .panel { position: fixed; z-index: 7; background: var(--paper); box-shadow: 0 8px 30px rgba(0,0,0,.25);
+    display: none; flex-direction: column; }
+  .panel.open { display: flex; }
+  .panel header { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; }
+  .panel h2 { margin: 0 0 4px; font-size: 18px; }
+  .panel p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+  .panel .x { margin-left: auto; border: 0; background: var(--soft); border-radius: 50%; width: 32px; height: 32px; font-size: 18px; flex: none; }
+  .panel .body { overflow-y: auto; padding: 12px 16px 18px; }
+  @media (min-width: 760px) {
+    .panel { top: 70px; right: 12px; bottom: 100px; width: 370px; border-radius: 14px; }
+  }
+  @media (max-width: 759px) {
+    .panel { left: 0; right: 0; bottom: calc(42px + env(safe-area-inset-bottom)); max-height: 60vh; border-radius: 16px 16px 0 0; }
+    .logo-tool input[type=text] { width: 120px; }
+  }
+  .swatches { display: flex; gap: 8px; align-items: center; margin: 4px 0 14px; font-size: 13px; color: var(--ink-2); }
+  .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); padding: 0; }
+  .sw.on { box-shadow: 0 0 0 2px var(--ink); }
+  .card { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .card:first-of-type { border-top: 0; }
+  .card canvas { width: 96px; height: 72px; border-radius: 8px; flex: none; }
+  .tier { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  .card h3 { margin: 2px 0 3px; font-size: 15px; }
+  .card p { font-size: 13px; }
+  .card .btn { margin-top: 8px; font-size: 13px; padding: 6px 10px; }
+  .card .btn.added { background: #e8f5ea; border-color: #b9dfc0; color: #1d6b2c; }
+
+  .modal { position: fixed; inset: 0; background: rgba(10,14,20,.55); z-index: 9; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal.open { display: flex; }
+  .sheet { background: #fff; border-radius: 14px; width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; padding: 18px; }
+  .sheet h2 { margin: 0 0 6px; font-size: 19px; }
+  .sheet ul { margin: 8px 0 12px; padding-left: 18px; font-size: 14px; color: var(--ink-2); }
+  .sheet label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  .sheet input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .sheet .row { display: flex; gap: 8px; margin-top: 16px; }
+  .sheet .row .btn { flex: 1; padding: 10px; }
+  .ok { background: #e8f5ea; border: 1px solid #b9dfc0; color: #1d6b2c; border-radius: 8px; padding: 12px; font-size: 14px; line-height: 1.4; }
+
+  .toast { position: fixed; top: 78px; left: 50%; transform: translateX(-50%); background: rgba(20,24,31,.92); color: #fff;
+    padding: 10px 14px; border-radius: 10px; font-size: 14px; z-index: 8; max-width: calc(100% - 24px); text-align: center;
+    transition: opacity .5s; pointer-events: none; }
+  .nogl { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 90px 24px 140px; color: var(--ink-2); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="3D construction jobsite. Use the buttons at the bottom of the page to browse the same products without 3D."></canvas>
+<div class="nogl" id="nogl">3D is not available on this device.<br>Use the buttons below to browse the same products.</div>
+
+<div class="topbar">
+  <div class="brand"><b>Virtual Jobsite Showroom</b><span>Construction &amp; Industrial</span></div>
+  <div class="logo-tool">
+    <input id="company" type="text" maxlength="22" placeholder="Your company name" aria-label="Your company name">
+    <button class="btn" id="uploadBtn">Upload logo</button>
+    <input id="file" type="file" accept="image/*" hidden>
+  </div>
+</div>
+
+<div class="toast" id="toast">Tap a glowing marker to see what your crew could wear</div>
+<nav class="chips" id="chips" aria-label="Showroom areas"></nav>
+
+<aside class="panel" id="panel" aria-live="polite">
+  <header>
+    <div><h2 id="pTitle"></h2><p id="pBlurb"></p></div>
+    <button class="x" id="pClose" aria-label="Close">×</button>
+  </header>
+  <div class="body" id="pBody"></div>
+</aside>
+
+<div class="foot">
+  <div class="note">Concept demo by BriskTechnology, built for LS Custom. Sample products.</div>
+  <button class="btn primary" id="quoteBtn">Quote list (0)</button>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ------------------------------------------------------------ data */
+const HOTSPOTS = {
+  crew: {
+    label: 'Crew', title: 'Crew safety apparel',
+    blurb: 'High-visibility gear for the people on the ground, with your logo on chest and back.',
+    colors: { target: 'vest', options: [['Safety orange', '#ff6a13'], ['Hi-vis yellow', '#d4e11f'], ['Navy', '#1f3157']] },
+    items: [
+      ['Good', 'Class 2 mesh safety vest', 'Lightweight, zip front, two reflective bands. Screen-printed logo.'],
+      ['Better', 'Class 3 hi-vis performance tee', 'Moisture-wicking, sleeves for full coverage. Heat-transfer logo.'],
+      ['Best', 'Class 3 insulated bomber jacket', 'Waterproof shell, removable liner. Embroidered logo.']
+    ]
+  },
+  foreman: {
+    label: 'Foreman', title: 'Supervisor uniforms and headwear',
+    blurb: 'A sharper look for site leads and client-facing staff.',
+    items: [
+      ['Good', 'Structured cap', 'Six-panel cotton twill cap with embroidered front logo.'],
+      ['Better', 'Performance work polo', 'Snag-resistant, UV protection, embroidered left chest.'],
+      ['Best', 'Soft-shell jacket and polo set', 'Matching outerwear and polo, name and title embroidery.']
+    ]
+  },
+  truck: {
+    label: 'Fleet', title: 'Company merchandise program',
+    blurb: 'One program for every truck, crew and office: consistent branding, one ordering portal.',
+    items: [
+      ['Good', 'Starter crew pack', 'Five tees and one cap per employee, reordered on demand.'],
+      ['Better', 'Seasonal uniform program', 'Summer and winter kits with size tracking per employee.'],
+      ['Best', 'Company merchandise portal', 'Branded store with budgets and approvals per location.']
+    ]
+  },
+  office: {
+    label: 'Site office', title: 'Onboarding kits and safety awards',
+    blurb: 'What a new hire gets on day one, and what your safest crews earn.',
+    items: [
+      ['Good', 'New-hire welcome kit', 'Tee, cap and water bottle in a branded box.'],
+      ['Better', 'Safety milestone award', 'Engraved award and jacket for incident-free milestones.'],
+      ['Best', 'Full onboarding program', 'Role-based kits shipped to each jobsite before start dates.']
+    ]
+  },
+  breakarea: {
+    label: 'Break area', title: 'Insulated drinkware',
+    blurb: 'Gear that survives a jobsite and keeps water cold through a Houston summer.',
+    colors: { target: 'tumbler', options: [['Graphite', '#30363f'], ['Safety orange', '#ff6a13'], ['Steel', '#b9c0c9']] },
+    items: [
+      ['Good', '20 oz insulated tumbler', 'Double-wall steel, laser-engraved logo.'],
+      ['Better', '32 oz bottle with handle', 'Leak-proof lid, powder coat finish, engraved logo.'],
+      ['Best', 'Half-gallon jug and cooler set', 'Crew cooler plus a jug for every member.']
+    ]
+  }
+};
+const TILE_BG = { crew: '#ff6a13', foreman: '#1f3157', truck: '#e9edf2', office: '#8a6a45', breakarea: '#30363f' };
+
+/* ------------------------------------------------------------ logo canvas (shared by 3D decals and 2D tiles) */
+const logoCanvas = document.createElement('canvas');
+logoCanvas.width = 512; logoCanvas.height = 256;
+const lctx = logoCanvas.getContext('2d');
+let logoImage = null, logoText = '';
+let logoTex = null;
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawLogo() {
+  lctx.clearRect(0, 0, 512, 256);
+  lctx.fillStyle = '#ffffff'; roundRect(lctx, 8, 8, 496, 240, 36); lctx.fill();
+  if (logoImage) {
+    const s = Math.min(440 / logoImage.width, 190 / logoImage.height);
+    const w = logoImage.width * s, h = logoImage.height * s;
+    lctx.drawImage(logoImage, (512 - w) / 2, (256 - h) / 2, w, h);
+  } else {
+    const text = (logoText || 'YOUR LOGO').toUpperCase();
+    let size = 120;
+    lctx.textAlign = 'center'; lctx.textBaseline = 'middle'; lctx.fillStyle = '#14181f';
+    do { lctx.font = '800 ' + size + 'px system-ui, Arial, sans-serif'; size -= 4; }
+    while (lctx.measureText(text).width > 430 && size > 20);
+    lctx.fillText(text, 256, 132);
+  }
+  if (logoTex) logoTex.needsUpdate = true;
+  if (current) renderPanel(current);
+}
+
+/* ------------------------------------------------------------ UI state */
+const $ = id => document.getElementById(id);
+let current = null;
+const quote = [];
+const picked = { vest: '#ff6a13', tumbler: '#30363f' };
+const colorTargets = {};           // filled by the 3D scene: name -> THREE material
+let focusHotspot = () => {};       // replaced by the 3D scene
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function tile(bg) {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 144;
+  const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, 192, 144);
+  x.drawImage(logoCanvas, 36, 42, 120, 60);
+  return c;
+}
+function renderPanel(id) {
+  const h = HOTSPOTS[id];
+  $('pTitle').textContent = h.title;
+  $('pBlurb').textContent = h.blurb;
+  const body = $('pBody'); body.textContent = '';
+  let bg = TILE_BG[id];
+  if (h.colors) {
+    bg = picked[h.colors.target];
+    const row = el('div', 'swatches'); row.append(el('span', null, 'Color'));
+    for (const [name, hex] of h.colors.options) {
+      const b = el('button', 'sw' + (hex === picked[h.colors.target] ? ' on' : ''));
+      b.style.background = hex; b.title = name; b.setAttribute('aria-label', name);
+      b.onclick = () => {
+        picked[h.colors.target] = hex;
+        if (colorTargets[h.colors.target]) colorTargets[h.colors.target].color.set(hex);
+        renderPanel(id);
+      };
+      row.append(b);
+    }
+    body.append(row);
+  }
+  for (const [tier, name, desc] of h.items) {
+    const card = el('div', 'card');
+    const info = el('div');
+    info.append(el('div', 'tier', tier), el('h3', null, name), el('p', null, desc));
+    const added = quote.includes(name);
+    const b = el('button', 'btn' + (added ? ' added' : ''), added ? 'Added to quote' : 'Add to quote');
+    b.onclick = () => {
+      const i = quote.indexOf(name);
+      if (i >= 0) quote.splice(i, 1); else quote.push(name);
+      $('quoteBtn').textContent = 'Quote list (' + quote.length + ')';
+      renderPanel(id);
+    };
+    info.append(b);
+    card.append(tile(bg), info);
+    body.append(card);
+  }
+}
+function openHotspot(id) {
+  current = id;
+  renderPanel(id);
+  $('panel').classList.add('open');
+  $('toast').style.opacity = 0;
+  for (const c of $('chips').children) c.classList.toggle('on', c.dataset.id === id);
+  focusHotspot(id);
+}
+function closePanel() {
+  current = null;
+  $('panel').classList.remove('open');
+  for (const c of $('chips').children) c.classList.remove('on');
+}
+$('pClose').onclick = closePanel;
+
+for (const id in HOTSPOTS) {
+  const c = el('button', 'chip', HOTSPOTS[id].label);
+  c.dataset.id = id; c.onclick = () => openHotspot(id);
+  $('chips').append(c);
+}
+
+/* quote form */
+function openQuote() {
+  const s = $('sheet'); s.textContent = '';
+  const h = el('h2', null, 'Request a quote'); h.id = 'mTitle';
+  s.append(h);
+  if (quote.length) {
+    const ul = el('ul'); quote.forEach(q => ul.append(el('li', null, q))); s.append(ul);
+  } else {
+    s.append(el('p', null, 'Your list is empty. Tap a marker and add products first, or send the form and a rep will suggest a program.'));
+  }
+  const f = el('form');
+  for (const [name, label, type] of [['name', 'Your name', 'text'], ['co', 'Company', 'text'], ['email', 'Work email', 'email']]) {
+    const l = el('label', null, label); l.htmlFor = 'f_' + name;
+    const i = el('input'); i.id = 'f_' + name; i.type = type; i.required = true;
+    if (name === 'co') i.value = logoText;
+    f.append(l, i);
+  }
+  const row = el('div', 'row');
+  const cancel = el('button', 'btn', 'Close'); cancel.type = 'button'; cancel.onclick = () => $('modal').classList.remove('open');
+  const send = el('button', 'btn primary', 'Send request'); send.type = 'submit';
+  row.append(cancel, send); f.append(row);
+  f.onsubmit = e => {
+    e.preventDefault();
+    s.textContent = '';
+    s.append(el('h2', null, 'Thanks'));
+    s.append(el('div', 'ok', 'This is a concept demo, so nothing was sent. In the live version this request, your product list and your logo go straight to your LS Custom representative.'));
+    const r = el('div', 'row'); const b = el('button', 'btn', 'Back to the jobsite');
+    b.onclick = () => $('modal').classList.remove('open'); r.append(b); s.append(r);
+  };
+  s.append(f);
+  $('modal').classList.add('open');
+}
+$('quoteBtn').onclick = openQuote;
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) $('modal').classList.remove('open'); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('modal').classList.contains('open')) $('modal').classList.remove('open'); else closePanel();
+});
+
+/* logo inputs + personalised link (?company=Acme) */
+$('company').addEventListener('input', e => { logoText = e.target.value.trim(); logoImage = null; drawLogo(); });
+$('uploadBtn').onclick = () => $('file').click();
+$('file').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => { logoImage = img; drawLogo(); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(file);
+});
+const param = new URLSearchParams(location.search).get('company');
+if (param) {
+  logoText = param.trim().slice(0, 22);
+  $('company').value = logoText;
+  $('toast').textContent = 'Welcome, ' + logoText + '. Your name is on every product on this jobsite.';
+}
+drawLogo();
+setTimeout(() => { $('toast').style.opacity = 0; }, 7000);
+
+/* ------------------------------------------------------------ 3D scene */
+function start3D() {
+  const canvas = $('scene');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#cfe0ee');
+  scene.fog = new THREE.Fog('#cfe0ee', 45, 110);
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+  camera.position.set(17, 10, 19);
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.set(-2, 1.5, -1);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minDistance = 5; controls.maxDistance = 45;
+  controls.autoRotate = true; controls.autoRotateSpeed = 0.5;
+
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a7a66', 1.15));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.2);
+  sun.position.set(18, 26, 12); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
+  scene.add(sun);
+
+  logoTex = new THREE.CanvasTexture(logoCanvas);
+  logoTex.colorSpace = THREE.SRGBColorSpace;
+  logoTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const logoMat = new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
+
+  const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
+  const mat = {
+    dirt: M('#b79d7c'), slab: M('#c9c9c6'), steel: M('#a5432f'), yellow: M('#f2b705'), dark: M('#23272e'),
+    white: M('#f1f3f5'), glass: M('#2b3b4d'), tire: M('#1a1a1a'), jeans: M('#34495e'), skin: M('#d9a47c'),
+    wood: M('#a47c4f'), silver: M('#d8dde2'), cone: M('#ff5a1f'), navy: M('#1f3157'), box: M('#8a6a45'),
+    vest: M(picked.vest), tumbler: new THREE.MeshStandardMaterial({ color: picked.tumbler, roughness: 0.4, metalness: 0.5 })
+  };
+  colorTargets.vest = mat.vest; colorTargets.tumbler = mat.tumbler;
+
+  function box(parent, w, h, d, m, x, y, z) {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
+  }
+  function cyl(parent, rt, rb, h, m, x, y, z, seg = 20) {
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
+    o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
+  }
+  function decal(parent, w, x, y, z, ry = 0, rx = 0) {
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), logoMat);
+    o.position.set(x, y, z); o.rotation.set(rx, ry, 0); parent.add(o); return o;
+  }
+
+  /* ground */
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), mat.dirt);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  box(scene, 16, 0.3, 11, mat.slab, -9, 0.15, -8);
+
+  /* steel frame, 3 x 2 bays, 2 floors */
+  for (let f = 1; f <= 2; f++) {
+    for (let i = 0; i <= 3; i++) for (let j = 0; j <= 2; j++)
+      box(scene, 0.3, 3.4, 0.3, mat.steel, -16 + i * 4.6, 0.3 + (f - 0.5) * 3.4, -12.5 + j * 4.5);
+    for (let j = 0; j <= 2; j++) box(scene, 14.1, 0.3, 0.3, mat.steel, -9.1, 0.3 + f * 3.4, -12.5 + j * 4.5);
+    for (let i = 0; i <= 3; i++) box(scene, 0.3, 0.3, 9.3, mat.steel, -16 + i * 4.6, 0.3 + f * 3.4, -8);
+  }
+  box(scene, 9, 0.15, 4.4, mat.slab, -11.4, 3.85, -10.2);
+
+  /* tower crane */
+  const crane = new THREE.Group(); crane.position.set(7, 0, -13); scene.add(crane);
+  box(crane, 2.4, 0.5, 2.4, mat.slab, 0, 0.25, 0);
+  box(crane, 0.8, 17, 0.8, mat.yellow, 0, 9, 0);
+  const jib = new THREE.Group(); jib.position.y = 17.6; crane.add(jib);
+  box(jib, 15, 0.45, 0.5, mat.yellow, 5, 0, 0);
+  box(jib, 1.4, 1.2, 1.2, mat.dark, -2.6, -0.2, 0);
+  box(jib, 1.2, 1.3, 1.2, mat.white, 0.3, -0.4, 0.9);
+  box(jib, 0.05, 8, 0.05, mat.dark, 9, -4, 0);
+  box(jib, 0.5, 0.5, 0.5, mat.yellow, 9, -8.2, 0);
+
+  /* clickable groups */
+  const clickable = [];
+  const markers = [];
+  const anchors = {};
+  const ring = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = 'rgba(255,106,19,.95)'; x.beginPath(); x.arc(64, 64, 40, 0, 7); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 8; x.beginPath(); x.arc(64, 64, 52, 0, 7); x.stroke();
+    x.fillStyle = '#fff'; x.fillRect(58, 42, 12, 44); x.fillRect(42, 58, 44, 12);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  function hotspot(id, x, z, markerY, ry = 0) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+    g.userData.hotspot = id; scene.add(g); clickable.push(g);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ring, depthTest: false, transparent: true, sizeAttenuation: false }));
+    s.position.set(x, markerY, z); s.userData.hotspot = id; s.renderOrder = 10;
+    scene.add(s); clickable.push(s); markers.push(s);
+    anchors[id] = new THREE.Vector3(x, markerY * 0.55, z);
+    return g;
+  }
+  function worker(parent, x, z, ry, shirt, hat, vest) {
+    const w = new THREE.Group(); w.position.set(x, 0, z); w.rotation.y = ry; parent.add(w);
+    box(w, 0.22, 0.86, 0.24, mat.jeans, -0.13, 0.43, 0);
+    box(w, 0.22, 0.86, 0.24, mat.jeans, 0.13, 0.43, 0);
+    box(w, 0.58, 0.72, 0.3, vest, 0, 1.22, 0);
+    box(w, 0.6, 0.05, 0.32, mat.silver, 0, 0.98, 0);
+    box(w, 0.6, 0.05, 0.32, mat.silver, 0, 1.12, 0);
+    box(w, 0.16, 0.66, 0.18, shirt, -0.38, 1.2, 0);
+    box(w, 0.16, 0.66, 0.18, shirt, 0.38, 1.2, 0);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), mat.skin);
+    head.position.y = 1.76; head.castShadow = true; w.add(head);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), hat);
+    dome.position.y = 1.8; dome.castShadow = true; w.add(dome);
+    cyl(w, 0.26, 0.26, 0.03, hat, 0, 1.8, 0.03);
+    decal(w, 0.4, 0, 1.37, -0.158, Math.PI);
+    decal(w, 0.2, 0.14, 1.4, 0.158);
+    return w;
+  }
+
+  /* crew */
+  const crew = hotspot('crew', -2.6, -1.2, 3.0);
+  worker(crew, -0.7, 0, 2.5, mat.vest, mat.yellow, mat.vest);
+  worker(crew, 0.7, -0.5, 3.6, mat.vest, mat.yellow, mat.vest);
+  cyl(crew, 0.04, 0.24, 0.6, mat.cone, 1.8, 0.3, 0.8, 12);
+  cyl(crew, 0.04, 0.24, 0.6, mat.cone, -1.9, 0.3, 0.9, 12);
+
+  /* foreman */
+  const foreman = hotspot('foreman', 2.2, 2.6, 3.0);
+  worker(foreman, 0, 0, 0.7, mat.navy, mat.white, mat.navy);
+  box(foreman, 0.3, 0.4, 0.03, mat.white, 0.42, 1.05, 0.2);
+
+  /* pickup truck */
+  const truck = hotspot('truck', 7.5, 3.2, 3.9, -0.5);
+  box(truck, 5.2, 0.5, 2, mat.dark, 0, 0.7, 0);
+  box(truck, 1.9, 1.35, 1.96, mat.white, 0.55, 1.62, 0);
+  box(truck, 1.5, 0.52, 1.98, mat.glass, 0.55, 1.98, 0);
+  box(truck, 1.3, 0.7, 1.96, mat.white, 2.1, 1.3, 0);
+  box(truck, 2.3, 0.7, 1.96, mat.white, -1.5, 1.3, 0);
+  box(truck, 2.1, 0.1, 1.76, mat.dark, -1.5, 1.61, 0);
+  for (const [x, z] of [[1.75, 1], [1.75, -1], [-1.6, 1], [-1.6, -1]]) {
+    const t = cyl(truck, 0.46, 0.46, 0.34, mat.tire, x, 0.46, z); t.rotation.x = Math.PI / 2;
+  }
+  decal(truck, 1.0, 0.55, 1.34, 0.992);
+  decal(truck, 1.0, 0.55, 1.34, -0.992, Math.PI);
+  decal(truck, 1.3, -1.5, 1.3, 0.992);
+  decal(truck, 1.3, -1.5, 1.3, -0.992, Math.PI);
+
+  /* site office trailer */
+  const office = hotspot('office', -10, 5.2, 4.3, 0.25);
+  box(office, 6.4, 2.6, 2.6, mat.white, 0, 1.7, 0);
+  box(office, 6.5, 0.12, 2.7, mat.dark, 0, 3.05, 0);
+  box(office, 0.5, 0.4, 2.2, mat.slab, -2.4, 0.2, 0);
+  box(office, 0.5, 0.4, 2.2, mat.slab, 2.4, 0.2, 0);
+  box(office, 0.95, 1.9, 0.06, mat.navy, 1.9, 1.4, 1.31);
+  box(office, 1.5, 0.3, 0.9, mat.wood, 1.9, 0.25, 1.8);
+  box(office, 1.2, 0.8, 0.05, mat.glass, -2.1, 2.0, 1.31);
+  box(office, 2.4, 1.2, 0.06, mat.dark, 0, 2.0, 1.31);
+  decal(office, 2.2, 0, 2.0, 1.345);
+  box(office, 0.9, 0.5, 0.6, mat.box, 0.6, 0.25, 2.0);
+  decal(office, 0.5, 0.6, 0.505, 2.0, 0, -Math.PI / 2);
+
+  /* break area */
+  const brk = hotspot('breakarea', -3.4, 5.6, 2.4);
+  box(brk, 2.2, 0.08, 1, mat.wood, 0, 0.9, 0);
+  for (const [x, z] of [[-1, -0.4], [1, -0.4], [-1, 0.4], [1, 0.4]]) box(brk, 0.08, 0.9, 0.08, mat.wood, x, 0.45, z);
+  box(brk, 0.75, 0.5, 0.5, mat.tumbler, -0.6, 1.19, 0);
+  box(brk, 0.78, 0.08, 0.53, mat.white, -0.6, 1.48, 0);
+  decal(brk, 0.5, -0.6, 1.19, 0.256);
+  for (const x of [0.15, 0.5, 0.85]) {
+    cyl(brk, 0.09, 0.07, 0.3, mat.tumbler, x, 1.09, 0.1);
+    cyl(brk, 0.095, 0.095, 0.03, mat.dark, x, 1.255, 0.1);
+  }
+
+  /* props */
+  for (let i = 0; i < 3; i++) box(scene, 1.4, 0.16, 1.2, mat.wood, 2.5, 0.08 + i * 0.17, -6);
+  box(scene, 1.2, 0.8, 1.0, mat.box, 2.5, 0.92, -6);
+  for (let i = 0; i < 5; i++) cyl(scene, 0.04, 0.24, 0.6, mat.cone, 11 - i * 0.3, 0.3, -3 + i * 2.2, 12);
+
+  /* interaction */
+  const ray = new THREE.Raycaster();
+  const ptr = new THREE.Vector2();
+  let down = null, fly = null;
+  function pick(e) {
+    const r = canvas.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObjects(clickable, true)[0];
+    if (!hit) return null;
+    let o = hit.object;
+    while (o && !o.userData.hotspot) o = o.parent;
+    return o ? o.userData.hotspot : null;
+  }
+  canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', e => {
+    if (!down) return;
+    const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]); down = null;
+    if (moved > 7) return;
+    const id = pick(e);
+    if (id) openHotspot(id);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = pick(e) ? 'pointer' : 'grab';
+  });
+  controls.addEventListener('start', () => { controls.autoRotate = false; fly = null; });
+
+  focusHotspot = id => {
+    controls.autoRotate = false;
+    const target = anchors[id].clone();
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    dir.y = Math.max(dir.y, 0.35); dir.normalize();
+    if (window.innerWidth < 760) target.y -= 3.2;   // keep the subject above the bottom sheet
+    fly = { target, pos: target.clone().addScaledVector(dir, 14) };
+  };
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize); resize();
+
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const t = clock.getElapsedTime();
+    jib.rotation.y = Math.sin(t * 0.15) * 0.6;
+    const s = 0.075 + Math.sin(t * 3) * 0.008;
+    for (const m of markers) m.scale.set(s, s, 1);
+    if (fly) {
+      controls.target.lerp(fly.target, 0.08);
+      camera.position.lerp(fly.pos, 0.08);
+      if (camera.position.distanceTo(fly.pos) < 0.05) fly = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  });
+}
+
+try { start3D(); }
+catch (err) {
+  console.error(err);
+  $('scene').style.display = 'none';
+  $('nogl').style.display = 'flex';
+  $('toast').style.opacity = 0;
+}
+</script>
+</body>
+</html>
